@@ -17,8 +17,7 @@ export default function LoginScreen() {
   });
 
   function onSubmit(data) {
-    Alert.alert("Success", "Login form validated!");
-    console.log("Login data:", data);
+    router.replace("/home");
   }
 
   return (

@@ -23,8 +23,12 @@ export default function SignupScreen() {
   const password = watch("password");
 
   function onSubmit(data) {
-    Alert.alert("Success", "Your account details are valid!");
-    console.log("Signup data:", data);
+    Alert.alert("Success", "Your account has been created!", [
+    {
+      text: "Continue",
+      onPress: () => router.replace("/home"),
+    },
+  ]);
   }
 
   return (
