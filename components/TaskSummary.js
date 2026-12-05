@@ -1,7 +1,7 @@
 
 import { View, Text, StyleSheet } from "react-native";
 
-export default function TaskSummary({ tasks }) {
+export default function TaskSummary({ tasks =[] }) {
   const pending = tasks.filter((task) => task.status === "Pending").length;
   const completed = tasks.filter((task) => task.status === "Done").length;
 

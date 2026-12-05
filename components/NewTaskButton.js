@@ -1,53 +1,35 @@
+import { Alert, Pressable, Text, StyleSheet } from "react-native";
+import { Plus } from "lucide-react-native";
 
-import { View, Text, StyleSheet } from "react-native";
-
-export default function TaskSummary({ tasks }) {
-  const pending = tasks.filter((task) => task.status === "Pending").length;
-  const completed = tasks.filter((task) => task.status === "Done").length;
-
+export default function NewTaskButton() {
   return (
-    <View style={styles.summaryRow}>
-      <View style={styles.summaryCard}>
-        <Text style={styles.summaryNumber}>{tasks.length}</Text>
-        <Text style={styles.summaryLabel}>All</Text>
-      </View>
-
-      <View style={styles.summaryCard}>
-        <Text style={styles.summaryNumber}>{pending}</Text>
-        <Text style={styles.summaryLabel}>Pending</Text>
-      </View>
-
-      <View style={styles.summaryCard}>
-        <Text style={styles.summaryNumber}>{completed}</Text>
-        <Text style={styles.summaryLabel}>Done</Text>
-      </View>
-    </View>
+    <Pressable
+      style={styles.newTaskButton}
+      onPress={() => Alert.alert("New Task", "Add Task screen will be added later.")}
+    >
+      <Plus size={20} color="#FFFFFF" />
+      <Text style={styles.newTaskText}>New Task</Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  summaryRow: {
+  newTaskButton: {
+    position: "absolute",
+    bottom: 100,
+    right: 20,
+    backgroundColor: "#24212B",
     flexDirection: "row",
-    gap: 12,
-    marginBottom: 24,
-  },
-  summaryCard: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#F0EDF3",
-    borderRadius: 16,
-    paddingVertical: 16,
     alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderRadius: 30,
+    elevation: 4,
   },
-  summaryNumber: {
-    fontSize: 22,
-    fontWeight: "bold",
-    color: "#000000",
-  },
-  summaryLabel: {
-    fontSize: 12,
-    color: "#72787D",
-    marginTop: 4,
+  newTaskText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "600",
   },
 });
