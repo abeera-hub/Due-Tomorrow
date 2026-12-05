@@ -17,7 +17,7 @@ export default function LoginScreen() {
   });
 
   function onSubmit(data) {
-    router.replace("/home");
+    router.replace("/(tabs)");
   }
 
   return (

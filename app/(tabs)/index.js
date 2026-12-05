@@ -1,24 +1,11 @@
+import { View, Text, StyleSheet, ScrollView, FlatList, Pressable } from "react-native";
 
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  FlatList,
-  Pressable,
-} from "react-native";
+import Header from "../../components/Header";
+import DeadlineCard from "../../components/DeadlineCard";
+import ProgressBanner from "../../components/ProgressBanner";
+import SubjectCard from "../../components/SubjectCard";
 
-import Header from "../components/Header";
-import DeadlineCard from "../components/DeadlineCard";
-import ProgressBanner from "../components/ProgressBanner";
-import SubjectCard from "../components/SubjectCard";
-
-import {
-  deadlines,
-  subjects,
-  taskProgress,
-} from "../constants/DummyData";
-
+import { deadlines, subjects, taskProgress } from "../../data/DummyData";
 export default function HomeScreen() {
   return (
     <ScrollView

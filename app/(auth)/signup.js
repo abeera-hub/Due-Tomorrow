@@ -26,7 +26,7 @@ export default function SignupScreen() {
     Alert.alert("Success", "Your account has been created!", [
     {
       text: "Continue",
-      onPress: () => router.replace("/home"),
+      onPress: () => router.replace("/(tabs)"),
     },
   ]);
   }

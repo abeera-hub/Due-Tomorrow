@@ -1,26 +1,7 @@
 
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  StyleSheet,
-} from "react-native";
+import {View,Text,TextInput,Pressable,StyleSheet,} from "react-native";
 
-export default function Input({
-  label,
-  required,
-  value,
-  onChangeText,
-  error,
-  placeholder,
-  keyboardType,
-  autoCapitalize,
-  autoCorrect = false,
-  secureTextEntry,
-  showPassword,
-  onTogglePassword,
-}) {
+export default function Input({ label,required,value,onChangeText,error,placeholder,keyboardType,autoCapitalize, autoCorrect = false, secureTextEntry,showPassword,onTogglePassword,}) {
   return (
     <View>
       {label ? (
