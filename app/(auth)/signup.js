@@ -1,12 +1,14 @@
 
-import { useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text,  TouchableOpacity, View,} from "react-native";
+import { useState, useContext } from "react";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Controller, useForm } from "react-hook-form";
 import { useRouter } from "expo-router";
 import Input from "../../components/Input";
+import { AuthContext } from "../../context/AuthContext";
 
 export default function SignupScreen() {
   const router = useRouter();
+  const { signUp } = useContext(AuthContext);
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -22,13 +24,9 @@ export default function SignupScreen() {
 
   const password = watch("password");
 
-  function onSubmit(data) {
-    Alert.alert("Success", "Your account has been created!", [
-    {
-      text: "Continue",
-      onPress: () => router.replace("/(tabs)"),
-    },
-  ]);
+  async function onSubmit(data) {
+    await signUp(data.name, data.email);
+    router.replace("/(tabs)");
   }
 
   return (
@@ -44,12 +42,12 @@ export default function SignupScreen() {
       >
         {/* Top Bar */}
         <View style={styles.topBar}>
-          <TouchableOpacity
+          <Pressable
             style={styles.backButton}
             onPress={() => router.back()}
           >
             <Text style={styles.backArrow}>←</Text>
-          </TouchableOpacity>
+          </Pressable>
 
           <View style={styles.brandBadge}>
             <View style={styles.brandDot} />
@@ -159,20 +157,20 @@ export default function SignupScreen() {
         />
 
         {/* Signup Button */}
-        <TouchableOpacity
+        <Pressable
           style={styles.signupButton}
           onPress={handleSubmit(onSubmit)}
         >
           <Text style={styles.signupButtonText}>CREATE ACCOUNT</Text>
-        </TouchableOpacity>
+        </Pressable>
 
         {/* Footer */}
         <View style={styles.footer}>
           <Text style={styles.footerText}>Already have an account? </Text>
 
-          <TouchableOpacity onPress={() => router.replace("/login")}>
+          <Pressable onPress={() => router.replace("/login")}>
             <Text style={styles.loginText}>Login</Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

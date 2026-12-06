@@ -1,8 +1,6 @@
-
-import { useState } from "react";
-import {View,Text,StyleSheet, Pressable, Image, Alert,} from "react-native";
+import { View, Text, StyleSheet, Pressable, Image } from "react-native";
 import { Bell, CalendarDays } from "lucide-react-native";
-import * as ImagePicker from "expo-image-picker";
+import { useApp } from "../context/AppContext";
 
 export default function Header() {
   const today = new Date().toLocaleDateString("en-US", {
@@ -11,46 +9,25 @@ export default function Header() {
     month: "short",
   });
 
-  const [profileImage, setProfileImage] = useState(null);
-
-  async function pickImage() {
-    const permission =
-      await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-    if (!permission.granted) {
-      Alert.alert("Permission required", "Please allow gallery access.");
-      return;
-    }
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 1,
-    });
-
-    if (!result.canceled && result.assets?.length > 0) {
-      setProfileImage(result.assets[0].uri);
-    }
-  }
+  const { user } = useApp();
 
   return (
     <View style={styles.container}>
       <View style={styles.leftSection}>
-        <Pressable style={styles.avatar} onPress={pickImage}>
-          {profileImage !== null ? (
+        <View style={styles.avatar}>
+          {user.image ? (
             <Image
-              source={{ uri: profileImage }}
+              source={{ uri: user.image }}
               style={styles.avatarImage}
               resizeMode="cover"
             />
           ) : (
             <Text style={styles.avatarText}>A</Text>
           )}
-        </Pressable>
+        </View>
 
         <View>
-          <Text style={styles.greeting}>Hello Abeera</Text>
+          <Text style={styles.greeting}>Hello {user.name}</Text>
           <Text style={styles.date}>{today}</Text>
         </View>
       </View>
@@ -75,13 +52,11 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 28,
   },
-
   leftSection: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
   },
-
   avatar: {
     width: 44,
     height: 44,
@@ -91,37 +66,30 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
-
   avatarImage: {
     width: 44,
     height: 44,
     borderRadius: 22,
   },
-
   avatarText: {
     fontSize: 18,
     fontWeight: "bold",
     color: "#000000",
-    
   },
-
   greeting: {
     fontSize: 20,
     fontWeight: "bold",
     color: "#000000",
   },
-
   date: {
     fontSize: 12,
     color: "#72787D",
     marginTop: 3,
   },
-
   rightSection: {
     flexDirection: "row",
     gap: 9,
   },
-
   iconButton: {
     width: 40,
     height: 40,

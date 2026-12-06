@@ -1,12 +1,14 @@
 
-import { useState } from "react";
-import { Aler,KeyboardAvoidingView ,Platform,Pressable, ScrollView, StyleSheet, Text,TouchableOpacity, View, Image,} from "react-native";
+import { useState, useContext } from "react";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, Image } from "react-native";
 import { Controller, useForm } from "react-hook-form";
 import { useRouter } from "expo-router";
 import Input from "../../components/Input";
+import { AuthContext } from "../../context/AuthContext";
 
 export default function LoginScreen() {
   const router = useRouter();
+  const { signIn } = useContext(AuthContext);
   const [showPassword, setShowPassword] = useState(false);
 
   const { control, handleSubmit } = useForm({
@@ -16,7 +18,8 @@ export default function LoginScreen() {
     },
   });
 
-  function onSubmit(data) {
+  async function onSubmit(data) {
+    await signIn(data.email);
     router.replace("/(tabs)");
   }
 
@@ -32,14 +35,13 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-            <Image
-              source={require("../../assets/images/mascot.png")}
-              style={styles.mascot}
-              resizeMode="contain"
-            />
-          
+          <Image
+            source={require("../../assets/images/mascot.png")}
+            style={styles.mascot}
+            resizeMode="contain"
+          />
+
           <Text style={styles.heading}>WELCOME BACK!</Text>
-          
         </View>
 
         <Controller
@@ -105,22 +107,21 @@ export default function LoginScreen() {
           )}
         />
 
-        <TouchableOpacity
+        <Pressable
           style={styles.loginButton}
           onPress={handleSubmit(onSubmit)}
         >
           <Text style={styles.loginButtonText}>LOG IN</Text>
-          
-        </TouchableOpacity>
+        </Pressable>
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>
             Don't have an account?{" "}
           </Text>
 
-          <TouchableOpacity onPress={() => router.push("/signup")}>
+          <Pressable onPress={() => router.push("/signup")}>
             <Text style={styles.signupText}>Sign Up</Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -140,7 +141,6 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     marginBottom: 38,
   },
-
   mascot: {
     width: 120,
     height: 120,
@@ -148,14 +148,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 20,
   },
-
   heading: {
     fontSize: 34,
     fontWeight: "bold",
     color: "#000000",
     textAlign: "left",
   },
- 
   passwordHeading: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -189,7 +187,6 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     color: "#000000",
   },
-
   footer: {
     flexDirection: "row",
     justifyContent: "center",

@@ -2,19 +2,25 @@
 import { useState } from "react";
 import { Modal, View, Text, TextInput, Pressable, ScrollView, StyleSheet, Alert, KeyboardAvoidingView, Platform } from "react-native";
 import { X, ChevronDown, CalendarDays } from "lucide-react-native";
-import { subjects } from "../data/DummyData";
+import { useApp } from "../context/AppContext";
 
 export default function CreateTaskModal({ visible, onClose, onCreate }) {
+  const { subjects } = useApp();
+
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
+  const [subjectId, setSubjectId] = useState("");
   const [deadline, setDeadline] = useState("");
+  const [deadlineError, setDeadlineError] = useState("");
   const [description, setDescription] = useState("");
   const [showSubjects, setShowSubjects] = useState(false);
 
   function resetForm() {
     setTitle("");
     setSubject("");
+    setSubjectId("");
     setDeadline("");
+    setDeadlineError("");
     setDescription("");
     setShowSubjects(false);
   }
@@ -24,30 +30,30 @@ export default function CreateTaskModal({ visible, onClose, onCreate }) {
     onClose();
   }
 
-  function handleCreate() {
-    if (!title.trim() || !subject || !deadline.trim()) {
-      Alert.alert("Missing Information", "Please enter a title, select a subject and add a deadline.");
+  function handleDeadlineChange(value) {
+    setDeadline(value);
+    setDeadlineError("");
+
+    if (value.length !== 10) return;
+
+    const parts = value.split("/");
+
+    if (parts.length !== 3) {
+      setDeadlineError("Use DD/MM/YYYY format.");
       return;
     }
 
-    const dateParts = deadline.split("/");
-    
-    if (dateParts.length !== 3) {
-      Alert.alert("Invalid Deadline", "Please use DD/MM/YYYY format.");
-      return;
-    }
-
-    const [day, month, year] = dateParts.map(Number);
+    const [day, month, year] = parts.map(Number);
     const date = new Date(year, month - 1, day);
 
     if (
-      dateParts.some((part) => part.trim() === "") ||
+      parts.some((part) => !part.trim()) ||
       date.getDate() !== day ||
       date.getMonth() !== month - 1 ||
       date.getFullYear() !== year ||
       year < 2020
     ) {
-      Alert.alert("Invalid Deadline", "Please enter a valid date in DD/MM/YYYY format.");
+      setDeadlineError("Please enter a valid date.");
       return;
     }
 
@@ -55,8 +61,66 @@ export default function CreateTaskModal({ visible, onClose, onCreate }) {
     today.setHours(0, 0, 0, 0);
     date.setHours(0, 0, 0, 0);
 
+    if (date < today) {
+      setDeadlineError("Past deadlines are not allowed.");
+    }
+  }
+
+  function handleCreate() {
+    if (!title.trim() || !subject || !deadline.trim()) {
+      Alert.alert(
+        "Missing Information",
+        "Please enter a title, select a subject and add a deadline."
+      );
+      return;
+    }
+
+    const dateParts = deadline.split("/");
+
+    if (dateParts.length !== 3 || deadline.length !== 10) {
+      setDeadlineError("Please use DD/MM/YYYY format.");
+      return;
+    }
+
+    const [day, month, year] = dateParts.map(Number);
+    const date = new Date(year, month - 1, day);
+
+    if (
+      date.getDate() !== day ||
+      date.getMonth() !== month - 1 ||
+      date.getFullYear() !== year ||
+      year < 2020
+    ) {
+      setDeadlineError("Please enter a valid date.");
+      return;
+    }
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    date.setHours(0, 0, 0, 0);
+
+    if (date < today) {
+      setDeadlineError("Past deadlines are not allowed.");
+      return;
+    }
+
+    const remainingDays = Math.round(
+      (date.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+    );
+
+    let remaining = "";
+
+    if (remainingDays === 0) {
+      remaining = "Due Today";
+    } else if (remainingDays === 1) {
+      remaining = "Due Tomorrow";
+    } else {
+      remaining = `${remainingDays} Days Left`;
+    }
+
     const newTask = {
       id: Date.now().toString(),
+      subjectId,
       title: title.trim(),
       subject,
       deadline: deadline.trim(),
@@ -67,7 +131,8 @@ export default function CreateTaskModal({ visible, onClose, onCreate }) {
         year: "numeric",
       }),
       status: "Pending",
-      section: date.getTime() <= today.getTime() ? "Today" : "Upcoming",
+      section: remainingDays === 0 ? "Today" : "Upcoming",
+      remaining,
     };
 
     onCreate(newTask);
@@ -129,6 +194,7 @@ export default function CreateTaskModal({ visible, onClose, onCreate }) {
                   style={styles.subjectOption}
                   onPress={() => {
                     setSubject(item.name);
+                    setSubjectId(item.id);
                     setShowSubjects(false);
                   }}
                 >
@@ -145,14 +211,20 @@ export default function CreateTaskModal({ visible, onClose, onCreate }) {
               placeholder="DD/MM/YYYY"
               placeholderTextColor="#92969A"
               value={deadline}
-              onChangeText={setDeadline}
+              onChangeText={handleDeadlineChange}
               keyboardType="numbers-and-punctuation"
               maxLength={10}
             />
             <CalendarDays size={19} color="#72787D" />
           </View>
 
-          <Text style={styles.label}>Description <Text style={styles.optional}>(Optional)</Text></Text>
+          {deadlineError !== "" && (
+            <Text style={styles.errorText}>{deadlineError}</Text>
+          )}
+
+          <Text style={styles.label}>
+            Description <Text style={styles.optional}>(Optional)</Text>
+          </Text>
           <TextInput
             style={[styles.input, styles.descriptionInput]}
             placeholder="Add task details..."
@@ -163,7 +235,14 @@ export default function CreateTaskModal({ visible, onClose, onCreate }) {
             textAlignVertical="top"
           />
 
-          <Pressable style={styles.createButton} onPress={handleCreate}>
+          <Pressable
+            style={[
+              styles.createButton,
+              deadlineError !== "" && styles.disabledButton,
+            ]}
+            onPress={handleCreate}
+            disabled={deadlineError !== ""}
+          >
             <Text style={styles.createButtonText}>CREATE TASK</Text>
           </Pressable>
         </ScrollView>
@@ -270,6 +349,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: "#24212B",
   },
+  errorText: {
+    color: "#E53935",
+    fontSize: 12,
+    marginTop: 7,
+  },
   optional: {
     color: "#92969A",
     fontWeight: "normal",
@@ -283,6 +367,9 @@ const styles = StyleSheet.create({
     paddingVertical: 17,
     alignItems: "center",
     marginTop: 30,
+  },
+  disabledButton: {
+    opacity: 0.5,
   },
   createButtonText: {
     color: "#FFFFFF",

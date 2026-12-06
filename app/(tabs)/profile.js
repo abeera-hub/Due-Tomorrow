@@ -1,34 +1,36 @@
 
-import { useState } from "react";
-import { ScrollView, View, Text, StyleSheet, Pressable, Image, Switch } from "react-native";
-import { Bell, Info, ChevronRight, Pencil, UserRound } from "lucide-react-native";
+import { ScrollView, View, Text, StyleSheet, Pressable, Image, Switch, Alert } from "react-native";
+import { Bell, Info, ChevronRight, Pencil, UserRound, LogOut } from "lucide-react-native";
 import { useRouter } from "expo-router";
-import * as ImagePicker from "expo-image-picker";
+import { useApp } from "../../context/AppContext";
+import { AuthContext } from "../../context/AuthContext";
 import profile from "../../data/profile";
+import { useState, useContext } from "react";
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const [image, setImage] = useState(null);
+
+  const { user, pickProfileImage } = useApp();
+  const { signOut } = useContext(AuthContext);
+
   const [notifications, setNotifications] = useState(true);
 
-  async function changeProfilePicture() {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-    if (!permission.granted) {
-      alert("Gallery permission is required to select a picture.");
-      return;
-    }
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 1,
-    });
-
-    if (!result.canceled) {
-      setImage(result.assets[0].uri);
-    }
+  function handleLogout() {
+    Alert.alert(
+      "Log Out",
+      "Are you sure you want to log out?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Log Out",
+          style: "destructive",
+          onPress: async () => {
+            await signOut();
+            router.replace("/login");
+          },
+        },
+      ]
+    );
   }
 
   return (
@@ -42,17 +44,17 @@ export default function ProfileScreen() {
 
       <View style={styles.profileCard}>
         <View style={styles.avatar}>
-          {image ? (
-            <Image source={{ uri: image }} style={styles.profileImage} />
+          {user.image ? (
+            <Image source={{ uri: user.image }} style={styles.profileImage} />
           ) : (
             <UserRound size={36} color="#6B58D6" />
           )}
         </View>
 
-        <Text style={styles.name}>{profile.name}</Text>
-        <Text style={styles.email}>{profile.email}</Text>
+        <Text style={styles.name}>{user.name}</Text>
+        <Text style={styles.email}>{user.email}</Text>
 
-        <Pressable style={styles.editButton} onPress={changeProfilePicture}>
+        <Pressable style={styles.editButton} onPress={pickProfileImage}>
           <Pencil size={15} color="#000000" />
           <Text style={styles.editText}>Edit Profile</Text>
         </Pressable>
@@ -95,6 +97,11 @@ export default function ProfileScreen() {
           <ChevronRight size={19} color="#999999" />
         </Pressable>
       </View>
+
+      <Pressable style={styles.logoutButton} onPress={handleLogout}>
+        <LogOut size={18} color="#D14343" />
+        <Text style={styles.logoutText}>Log Out</Text>
+      </Pressable>
 
       <Text style={styles.version}>Due Tomorrow • Version {profile.version}</Text>
     </ScrollView>
@@ -211,6 +218,23 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: "#72787D",
     marginTop: 4,
+  },
+  logoutButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 9,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#F0EDF3",
+    borderRadius: 15,
+    paddingVertical: 15,
+    marginTop: 25,
+  },
+  logoutText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#D14343",
   },
   version: {
     textAlign: "center",

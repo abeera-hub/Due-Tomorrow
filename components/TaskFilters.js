@@ -1,7 +1,7 @@
 
 import { ScrollView, Pressable, Text, StyleSheet } from "react-native";
 
-const filters = ["All Tasks", "Pending", "Completed", "In Progress"];
+const filters = ["All Tasks", "Pending", "Completed"];
 
 export default function TaskFilters({ selectedFilter, setSelectedFilter }) {
   return (

@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { View, Text, StyleSheet, ScrollView, FlatList, Pressable } from "react-native";
+import { useApp } from "../../context/AppContext";
 
 import Header from "../../components/Header";
 import DeadlineCard from "../../components/DeadlineCard";
@@ -8,25 +9,15 @@ import ProgressBanner from "../../components/ProgressBanner";
 import SubjectCard from "../../components/SubjectCard";
 import SubjectModal from "../../components/SubjectModal";
 
-import { deadlines, subjects as initialSubjects, taskProgress } from "../../data/DummyData";
+import { deadlines } from "../../data/DummyData";
 
 export default function HomeScreen() {
-  const [subjects, setSubjects] = useState(initialSubjects);
+  const { subjects, tasks, addSubject } = useApp();
   const [modalVisible, setModalVisible] = useState(false);
 
-  function addSubject(name) {
-    const colors = ["#B5DCF7", "#E3CBFE", "#F4E79F"];
-
-    const newSubject = {
-      id: Date.now().toString(),
-      name: name,
-      materials: 0,
-      color: colors[subjects.length % colors.length],
-    };
-
-    setSubjects((previousSubjects) => [...previousSubjects, newSubject]);
-    setModalVisible(false);
-  }
+  const completedTasks = tasks.filter(
+    (task) => task.status === "Done"
+  ).length;
 
   return (
     <View style={styles.container}>
@@ -56,8 +47,8 @@ export default function HomeScreen() {
 
         {/* Task Progress */}
         <ProgressBanner
-          completed={taskProgress.completed}
-          total={taskProgress.total}
+          completed={completedTasks}
+          total={tasks.length}
         />
 
         {/* My Subjects */}
@@ -71,6 +62,15 @@ export default function HomeScreen() {
             <Text style={styles.addText}>+</Text>
           </Pressable>
         </View>
+         {/* Add Subject Popup */}
+      <SubjectModal
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+        onCreate={(name) => {
+          addSubject(name);
+          setModalVisible(false);
+        }}
+      />
 
         <View style={styles.subjectGrid}>
           {subjects.map((item) => (
@@ -79,12 +79,7 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
 
-      {/* Add / Join Subject Popup */}
-      <SubjectModal
-        visible={modalVisible}
-        onClose={() => setModalVisible(false)}
-        onCreate={addSubject}
-      />
+     
     </View>
   );
 }

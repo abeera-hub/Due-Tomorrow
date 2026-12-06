@@ -1,56 +1,32 @@
 
+import { useState } from "react";
 import { ScrollView, View, Text, StyleSheet, Pressable } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
-import { Copy, Users, UserPlus, Megaphone, Pin, Clock3, ArrowRight, Plus, FileText, Code, BookOpen, Download, MoreVertical } from "lucide-react-native";
-
-
-
-const announcements = [
-  {
-    title: "Midterm Exam Scope Updated",
-    author: "Abeera • Yesterday",
-    message: "Units 1 to 4 will be covered. Make sure to review the React Native state management slides.",
-  },
-];
-
-const materials = [
-  {
-    id: "1",
-    category: "Architecture",
-    title: "01. Introduction to Mobile Architecture",
-    author: "By Abeera • 2 days ago",
-    icon: FileText,
-    color: "#C8E8FF",
-  },
-  {
-    id: "2",
-    category: "React Native",
-    title: "02. React Native Hooks Cheat Sheet",
-    author: "By Kevin L. • 5 days ago",
-    icon: Code,
-    color: "#E3CBFE",
-  },
-  {
-    id: "3",
-    category: "Firebase",
-    title: "03. Firebase Authentication Guide",
-    author: "By Maria R. • 1 week ago",
-    icon: BookOpen,
-    color: "#F2E59D",
-  },
-];
+import { Copy, Megaphone, Pin, Clock3, Plus, Download } from "lucide-react-native";
+import * as Clipboard from "expo-clipboard";
+import { useApp } from "../../context/AppContext";
+import { announcements, materials } from "../../data/DummyData";
+import SubjectOptions from "../../components/SubjectOptions";
 
 export default function SubjectSpace() {
   const { id, name } = useLocalSearchParams();
   const router = useRouter();
   const [copied, setCopied] = useState(false);
 
-  const subjectName = name || "Subject";
-  const subjectCode = "MAD-2024";
+  const { subjects, tasks } = useApp();
 
-  function copyCode() {
-    // Clipboard functionality can be added later.
+  const subjectId = Array.isArray(id) ? id[0] : id;
+  const subject = subjects.find((item) => item.id === subjectId);
+  const subjectName = subject?.name || name || "Subject";
+
+  const subjectAnnouncements = announcements[subjectId] || [];
+  const subjectMaterials = materials[subjectId] || [];
+  const subjectTasks = tasks.filter((task) => task.subjectId === subjectId);
+
+  const subjectCode = subject?.code || "No code available";
+
+  async function copyCode() {
+    await Clipboard.setStringAsync(subjectCode);
     setCopied(true);
   }
 
@@ -66,15 +42,13 @@ export default function SubjectSpace() {
             {subjectName}
           </Text>
 
-          <Pressable style={styles.moreButton}>
-            <MoreVertical size={21} color="#1B1B22" />
-          </Pressable>
+          <SubjectOptions subjectId={subjectId} subjectName={subjectName} />
         </View>
 
         {/* Subject Code */}
         <View style={styles.codeCard}>
           <View style={styles.codeHeader}>
-            <Text style={styles.codeText}>Subject Code: {subjectCode}</Text>
+            <Text style={styles.codeText}>SUBJECT CODE</Text>
 
             <Pressable style={styles.copyButton} onPress={copyCode}>
               <Copy size={14} color="#1B1B22" />
@@ -83,6 +57,8 @@ export default function SubjectSpace() {
               </Text>
             </Pressable>
           </View>
+
+          <Text style={styles.subjectCode}>{subjectCode}</Text>
 
           <Text style={styles.codeDescription}>
             Share this code with your classmates to study together.
@@ -100,35 +76,61 @@ export default function SubjectSpace() {
             </Pressable>
           </View>
 
-          {announcements.map((item, index) => (
-            <View key={index} style={styles.announcementCard}>
-              <View style={styles.announcementHeader}>
-                <Text style={styles.announcementTitle}>{item.title}</Text>
-                <Pin size={17} color="#6F662B" />
-              </View>
+          {subjectAnnouncements.length > 0 ? (
+            subjectAnnouncements.map((item) => (
+              <View key={item.id} style={styles.announcementCard}>
+                <View style={styles.announcementHeader}>
+                  <Text style={styles.announcementTitle}>{item.title}</Text>
+                  <Pin size={17} color="#6F662B" />
+                </View>
 
-              <Text style={styles.author}>{item.author}</Text>
-              <Text style={styles.announcementMessage}>{item.message}</Text>
-            </View>
-          ))}
+                <Text style={styles.author}>
+                  {item.author || item.date}
+                </Text>
+
+                <Text style={styles.announcementMessage}>
+                  {item.message}
+                </Text>
+              </View>
+            ))
+          ) : (
+            <Text style={styles.emptyText}>
+              No announcements for this subject yet.
+            </Text>
+          )}
         </View>
 
-        {/* Tasks Shortcut */}
-        <Pressable
-          style={styles.taskCard}
-          onPress={() => router.push("/(tabs)/tasks")}
-        >
-          <View style={styles.taskIcon}>
-            <Clock3 size={20} color="#1B1B22" />
+        {/* Subject Tasks */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>TASKS & DEADLINES</Text>
           </View>
 
-          <View style={styles.taskDetails}>
-            <Text style={styles.taskTitle}>3 Upcoming Tasks & Deadlines</Text>
-            <Text style={styles.taskSubtitle}>
-               Lab 02 (Tomorrow)
+          {subjectTasks.length > 0 ? (
+            subjectTasks.map((task) => (
+              <Pressable
+                key={task.id}
+                style={styles.taskCard}
+                onPress={() => router.push("/(tabs)/tasks")}
+              >
+                <View style={styles.taskIcon}>
+                  <Clock3 size={20} color="#1B1B22" />
+                </View>
+
+                <View style={styles.taskDetails}>
+                  <Text style={styles.taskTitle}>{task.title}</Text>
+                  <Text style={styles.taskSubtitle}>
+                    {task.time} • {task.status}
+                  </Text>
+                </View>
+              </Pressable>
+            ))
+          ) : (
+            <Text style={styles.emptyText}>
+              No tasks for this subject yet.
             </Text>
-          </View>
-        </Pressable>
+          )}
+        </View>
 
         {/* Study Materials */}
         <View style={styles.section}>
@@ -141,30 +143,46 @@ export default function SubjectSpace() {
             </Pressable>
           </View>
 
-          {materials.map((item) => {
-            const MaterialIcon = item.icon;
+          {subjectMaterials.length > 0 ? (
+            subjectMaterials.map((item) => {
+              const MaterialIcon = item.icon;
 
-            return (
-              <View key={item.id} style={styles.materialCard}>
-                <View style={[styles.materialIcon, { backgroundColor: item.color }]}>
-                  <MaterialIcon size={17} color="#1B1B22" />
+              return (
+                <View key={item.id} style={styles.materialCard}>
+                  <View
+                    style={[
+                      styles.materialIcon,
+                      { backgroundColor: item.color },
+                    ]}
+                  >
+                    <MaterialIcon size={17} color="#1B1B22" />
+                  </View>
+
+                  <View style={styles.materialDetails}>
+                    <Text
+                      style={[
+                        styles.category,
+                        { backgroundColor: item.color },
+                      ]}
+                    >
+                      {item.category}
+                    </Text>
+
+                    <Text style={styles.materialTitle}>{item.title}</Text>
+                    <Text style={styles.author}>{item.author}</Text>
+                  </View>
+
+                  <Pressable style={styles.downloadButton}>
+                    <Download size={18} color="#72787D" />
+                  </Pressable>
                 </View>
-
-                <View style={styles.materialDetails}>
-                  <Text style={[styles.category, { backgroundColor: item.color }]}>
-                    {item.category}
-                  </Text>
-
-                  <Text style={styles.materialTitle}>{item.title}</Text>
-                  <Text style={styles.author}>{item.author}</Text>
-                </View>
-
-                <Pressable style={styles.downloadButton}>
-                  <Download size={18} color="#72787D" />
-                </Pressable>
-              </View>
-            );
-          })}
+              );
+            })
+          ) : (
+            <Text style={styles.emptyText}>
+              No study materials for this subject yet.
+            </Text>
+          )}
         </View>
       </ScrollView>
     </View>
@@ -194,17 +212,6 @@ const styles = StyleSheet.create({
     color: "#1B1B22",
     textTransform: "uppercase",
   },
-  moreButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 22,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#F0EDF3",
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: 10,
-  },
   codeCard: {
     backgroundColor: "#E3CBFE",
     borderRadius: 24,
@@ -222,6 +229,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "bold",
     color: "#513E68",
+  },
+  subjectCode: {
+    fontSize: 22,
+    fontWeight: "bold",
+    letterSpacing: 2,
+    color: "#513E68",
+    marginTop: 14,
   },
   copyButton: {
     flexDirection: "row",
@@ -242,13 +256,8 @@ const styles = StyleSheet.create({
     color: "#66537E",
     marginTop: 10,
   },
-  card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 24,
-    padding: 17,
+  section: {
     marginBottom: 20,
-    borderWidth: 1,
-    borderColor: "#F0EDF3",
   },
   sectionHeader: {
     flexDirection: "row",
@@ -261,52 +270,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "bold",
     color: "#1B1B22",
-  },
-  inviteButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    backgroundColor: "#F2E59D",
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  inviteText: {
-    fontSize: 11,
-    fontWeight: "bold",
-    color: "#6F662B",
-  },
-  memberList: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  member: {
-    alignItems: "center",
-  },
-  avatar: {
-    width: 43,
-    height: 43,
-    borderRadius: 25,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2,
-    borderColor: "#FFFFFF",
-  },
-  moreAvatar: {
-    backgroundColor: "#F0ECF6",
-  },
-  initials: {
-    fontSize: 12,
-    fontWeight: "bold",
-    color: "#1B1B22",
-  },
-  memberName: {
-    fontSize: 10,
-    color: "#42474B",
-    marginTop: 5,
-  },
-  section: {
-    marginBottom: 20,
   },
   postButton: {
     flexDirection: "row",
@@ -326,6 +289,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#F2E59D",
     borderRadius: 24,
     padding: 17,
+    marginBottom: 10,
   },
   announcementHeader: {
     flexDirection: "row",
@@ -356,7 +320,7 @@ const styles = StyleSheet.create({
     padding: 16,
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 22,
+    marginBottom: 10,
   },
   taskIcon: {
     width: 40,
@@ -379,6 +343,13 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: "#436981",
     marginTop: 5,
+  },
+  emptyText: {
+    fontSize: 12,
+    color: "#72787D",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 15,
   },
   addNoteButton: {
     flexDirection: "row",

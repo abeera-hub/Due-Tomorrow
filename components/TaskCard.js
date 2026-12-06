@@ -29,7 +29,6 @@ export default function TaskCard({ item, onToggle }) {
             style={[
               styles.statusBadge,
               completed && styles.doneBadge,
-              item.status === "In Progress" && styles.progressBadge,
             ]}
           >
             <Text style={styles.statusText}>{item.status}</Text>
@@ -107,9 +106,6 @@ const styles = StyleSheet.create({
   },
   doneBadge: {
     backgroundColor: "#E8F3EA",
-  },
-  progressBadge: {
-    backgroundColor: "#F3EFFB",
   },
   statusText: {
     fontSize: 10,

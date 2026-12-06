@@ -1,7 +1,7 @@
 
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { useTasks } from "../../hooks/useTasks";
+import { useApp } from "../../context/AppContext";
 
 import TaskSummary from "../../components/TaskSummary";
 import TaskFilters from "../../components/TaskFilters";
@@ -10,25 +10,10 @@ import NewTaskButton from "../../components/NewTaskButton";
 import CreateTaskModal from "../../components/CreateTaskModal";
 
 export default function TasksScreen() {
-  const { data: tasks, loading, error, setData } = useTasks();
+  const { tasks, addTask, toggleTask } = useApp();
+
   const [selectedFilter, setSelectedFilter] = useState("All Tasks");
   const [modalVisible, setModalVisible] = useState(false);
-
-  if (loading) {
-    return (
-      <View style={styles.container}>
-        <Text>Loading tasks...</Text>
-      </View>
-    );
-  }
-
-  if (error) {
-    return (
-      <View style={styles.container}>
-        <Text>{error}</Text>
-      </View>
-    );
-  }
 
   const filteredTasks = tasks.filter((task) => {
     if (selectedFilter === "All Tasks") return true;
@@ -37,21 +22,16 @@ export default function TasksScreen() {
     return task.status === status;
   });
 
-  const todayTasks = filteredTasks.filter((task) => task.section === "Today");
-  const upcomingTasks = filteredTasks.filter((task) => task.section === "Upcoming");
+  const todayTasks = filteredTasks.filter(
+    (task) => task.section === "Today"
+  );
 
-  function toggleTask(id) {
-    setData((previousTasks) =>
-      previousTasks.map((task) =>
-        task.id === id
-          ? { ...task, status: task.status === "Done" ? "Pending" : "Done" }
-          : task
-      )
-    );
-  }
+  const upcomingTasks = filteredTasks.filter(
+    (task) => task.section === "Upcoming"
+  );
 
-  function addTask(newTask) {
-    setData((previousTasks) => [newTask, ...previousTasks]);
+  function handleAddTask(newTask) {
+    addTask(newTask);
     setModalVisible(false);
   }
 
@@ -99,7 +79,7 @@ export default function TasksScreen() {
       <CreateTaskModal
         visible={modalVisible}
         onClose={() => setModalVisible(false)}
-        onCreate={addTask}
+        onCreate={handleAddTask}
       />
     </View>
   );
