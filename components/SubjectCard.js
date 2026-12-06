@@ -1,11 +1,20 @@
 
-import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import { View, Text, StyleSheet, Pressable } from "react-native";
 import { NotebookPen } from "lucide-react-native";
+import { useRouter } from "expo-router";
 
 export default function SubjectCard({ item }) {
+  const router = useRouter();
+
   return (
-    <TouchableOpacity
+    <Pressable
       style={[styles.card, { backgroundColor: item.color }]}
+      onPress={() =>
+        router.push({
+          pathname: "/subject/[id]",
+          params: { id: item.id, name: item.name },
+        })
+      }
     >
       <Text style={styles.name}>{item.name}</Text>
 
@@ -15,9 +24,7 @@ export default function SubjectCard({ item }) {
           {item.materials} Study Materials
         </Text>
       </View>
-
-     
-    </TouchableOpacity>
+    </Pressable>
   );
 }
 
@@ -36,21 +43,19 @@ const styles = StyleSheet.create({
     color: "#000000",
     lineHeight: 20,
   },
- materialsRow: {
-  flexDirection: "row",
-  alignItems: "center",
-  alignSelf: "flex-start",
-  gap: 6,
-  marginTop: 15,
-  backgroundColor: "rgba(255, 255, 255, 0.75)",
-  paddingHorizontal: 10,
-  paddingVertical: 7,
-  borderRadius: 12,
-},
+  materialsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 6,
+    marginTop: 15,
+    backgroundColor: "rgba(255, 255, 255, 0.75)",
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 12,
+  },
   materials: {
     fontSize: 11,
     color: "#46454D",
   },
-  
-  
 });

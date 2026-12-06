@@ -1,4 +1,3 @@
-
 import { Stack } from "expo-router";
 
 export default function RootLayout() {
@@ -8,6 +7,13 @@ export default function RootLayout() {
       <Stack.Screen name="(auth)" />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="about" />
+      <Stack.Screen
+        name="subject/[id]"
+        options={{
+          headerShown: false,
+          gestureEnabled: true,
+        }}
+      />
     </Stack>
   );
 }

@@ -7,10 +7,12 @@ import TaskSummary from "../../components/TaskSummary";
 import TaskFilters from "../../components/TaskFilters";
 import TaskSection from "../../components/TaskSection";
 import NewTaskButton from "../../components/NewTaskButton";
+import CreateTaskModal from "../../components/CreateTaskModal";
 
 export default function TasksScreen() {
   const { data: tasks, loading, error, setData } = useTasks();
   const [selectedFilter, setSelectedFilter] = useState("All Tasks");
+  const [modalVisible, setModalVisible] = useState(false);
 
   if (loading) {
     return (
@@ -46,6 +48,11 @@ export default function TasksScreen() {
           : task
       )
     );
+  }
+
+  function addTask(newTask) {
+    setData((previousTasks) => [newTask, ...previousTasks]);
+    setModalVisible(false);
   }
 
   return (
@@ -87,7 +94,13 @@ export default function TasksScreen() {
         )}
       </ScrollView>
 
-      <NewTaskButton />
+      <NewTaskButton onPress={() => setModalVisible(true)} />
+
+      <CreateTaskModal
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+        onCreate={addTask}
+      />
     </View>
   );
 }

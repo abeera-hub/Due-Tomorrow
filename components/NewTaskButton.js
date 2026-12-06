@@ -1,12 +1,10 @@
-import { Alert, Pressable, Text, StyleSheet } from "react-native";
+
+import { Pressable, Text, StyleSheet } from "react-native";
 import { Plus } from "lucide-react-native";
 
-export default function NewTaskButton() {
+export default function NewTaskButton({ onPress }) {
   return (
-    <Pressable
-      style={styles.newTaskButton}
-      onPress={() => Alert.alert("New Task", "Add Task screen will be added later.")}
-    >
+    <Pressable style={styles.newTaskButton} onPress={onPress}>
       <Plus size={20} color="#FFFFFF" />
       <Text style={styles.newTaskText}>New Task</Text>
     </Pressable>
