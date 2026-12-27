@@ -1,5 +1,6 @@
 import { View, Text, StyleSheet, Pressable, Image } from "react-native";
-import { Bell, CalendarDays } from "lucide-react-native";
+import { CalendarDays } from "lucide-react-native";
+import { useRouter } from "expo-router";
 import { useApp } from "../context/AppContext";
 
 export default function Header() {
@@ -10,6 +11,7 @@ export default function Header() {
   });
 
   const { user } = useApp();
+  const router = useRouter();
 
   return (
     <View style={styles.container}>
@@ -22,7 +24,7 @@ export default function Header() {
               resizeMode="cover"
             />
           ) : (
-            <Text style={styles.avatarText}>A</Text>
+            <Text style={styles.avatarText}>{user.name.charAt(0).toUpperCase()}</Text>
           )}
         </View>
 
@@ -33,11 +35,7 @@ export default function Header() {
       </View>
 
       <View style={styles.rightSection}>
-        <Pressable style={styles.iconButton}>
-          <Bell size={22} color="#000000" strokeWidth={1.8} />
-        </Pressable>
-
-        <Pressable style={styles.iconButton}>
+        <Pressable style={styles.iconButton} onPress={() => router.push("/(tabs)/tasks")}>
           <CalendarDays size={22} color="#000000" strokeWidth={1.8} />
         </Pressable>
       </View>
