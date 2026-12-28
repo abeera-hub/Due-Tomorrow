@@ -1,47 +1,37 @@
-
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 
 import { AuthContext } from "./AuthContext";
-import { tasks as initialTasks, subjects as initialSubjects } from "../data/DummyData";
-import profile from "../data/profile";
+import { supabase } from "../lib/supabase";
+import { deleteFiles } from "../lib/files";
 
 const SUBJECT_COLORS = ["#B5DCF7", "#E3CBFE", "#F4E79F"];
 
-function generateSubjectCode(subjects) {
-  const characters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code;
+// turns a database row into the shape the task cards expect
+function toTask(row) {
+  const [year, month, day] = row.due_date.split("-").map(Number);
+  const due = new Date(year, month - 1, day);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = Math.round((due - today) / 86400000);
 
-  do {
-    code = "DT-";
-
-    for (let i = 0; i < 6; i++) {
-      code += characters[Math.floor(Math.random() * characters.length)];
-    }
-  } while (subjects.some((subject) => subject.code === code));
-
-  return code;
-}
-
-function createInitialAccount(authUser) {
-  const subjects = [];
-
-  initialSubjects.forEach((subject) => {
-    subjects.push({
-      ...subject,
-      code: subject.code || generateSubjectCode(subjects),
-    });
-  });
+  let remaining = `${days} Days Left`;
+  if (days < 0) remaining = "Overdue";
+  if (days === 0) remaining = "Due Today";
+  if (days === 1) remaining = "Due Tomorrow";
 
   return {
-    tasks: [...initialTasks],
-    subjects,
-    user: {
-      name: authUser?.name || profile.name,
-      email: authUser?.email || profile.email,
-      image: null,
-    },
+    id: row.id,
+    subjectId: row.subject_id,
+    subject: (row.type === "exam" ? "Exam: " : "") + (row.subjects?.name || ""),
+    title: row.title,
+    description: row.description,
+    dueDate: row.due_date,
+    time: due.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+    status: row.done ? "Done" : "Pending",
+    section: days < 0 ? "Past" : days === 0 ? "Today" : "Upcoming",
+    remaining: row.done ? null : remaining,
   };
 }
 
@@ -49,109 +39,131 @@ const AppContext = createContext(null);
 
 export function AppProvider({ children }) {
   const { user: authUser } = useContext(AuthContext);
+  const userId = authUser?.id;
 
-  const accountKey = authUser?.email?.toLowerCase() || "guest";
+  const [subjects, setSubjects] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [image, setImage] = useState(null);
+  const currentUser = useRef(userId);
+  currentUser.current = userId;
 
-  const initialAccount = useMemo(
-    () => createInitialAccount(authUser),
-    [accountKey]
-  );
+  const reload = useCallback(async () => {
+    if (!userId) return;
 
-  const [accounts, setAccounts] = useState({});
+    const [subjectResult, taskResult] = await Promise.all([
+      supabase.from("subjects").select("id, name, code, owner_id, notes(count)").order("created_at"),
+      supabase.from("tasks").select("*, subjects(name)").order("due_date"),
+    ]);
+
+    // ignore answers that arrive after logout or an account switch
+    if (currentUser.current !== userId) return;
+
+    if (subjectResult.error || taskResult.error) {
+      console.warn(subjectResult.error || taskResult.error);
+      setError(true);
+    } else {
+      setError(false);
+      setSubjects(
+        subjectResult.data.map((row, index) => ({
+          id: row.id,
+          name: row.name,
+          code: row.code,
+          isOwner: row.owner_id === userId,
+          materials: row.notes?.[0]?.count || 0,
+          color: SUBJECT_COLORS[index % SUBJECT_COLORS.length],
+        }))
+      );
+      setTasks(taskResult.data.map(toTask));
+    }
+    setLoading(false);
+  }, [userId]);
 
   useEffect(() => {
-    setAccounts((previous) => {
-      if (previous[accountKey]) {
-        return previous;
-      }
+    setSubjects([]);
+    setTasks([]);
+    setError(false);
+    setLoading(true);
+    setImage(userId ? localStorage.getItem(`avatar-${userId}`) : null);
+    reload();
+  }, [userId, reload]);
 
-      return {
-        ...previous,
-        [accountKey]: initialAccount,
-      };
+  const addSubject = useCallback(async (name) => {
+    const { data, error } = await supabase.from("subjects").insert({ name }).select("id").single();
+    if (error) throw error;
+    await reload();
+    return data.id;
+  }, [reload]);
+
+  const joinSubject = useCallback(async (code) => {
+    const { data, error } = await supabase.rpc("join_subject", { p_code: code });
+    if (error) throw error;
+    await reload();
+    return data;
+  }, [reload]);
+
+  // owner deletes the subject for everyone, a member only leaves it
+  const removeSubject = useCallback(async (id) => {
+    const subject = subjects.find((item) => item.id === id);
+    // uploaded files are not removed by the database, so delete them first
+    if (subject?.isOwner) {
+      const { data, error } = await supabase
+        .from("notes")
+        .select("file_path")
+        .eq("subject_id", id)
+        .not("file_path", "is", null);
+      if (error) throw error;
+      await deleteFiles(data.map((note) => note.file_path));
+    }
+
+    const query = subject?.isOwner
+      ? supabase.from("subjects").delete().eq("id", id)
+      : supabase.from("subject_members").delete().eq("subject_id", id).eq("user_id", userId);
+
+    const { error } = await query;
+    if (error) throw error;
+    await reload();
+  }, [subjects, userId, reload]);
+
+  const renameSubject = useCallback(async (id, name) => {
+    const { error } = await supabase.from("subjects").update({ name }).eq("id", id);
+    if (error) throw error;
+    await reload();
+  }, [reload]);
+
+  // receives the object made by CreateTaskModal (deadline is DD/MM/YYYY)
+  const addTask = useCallback(async (task) => {
+    const [day, month, year] = task.deadline.split("/");
+    const { error } = await supabase.from("tasks").insert({
+      subject_id: task.subjectId,
+      title: task.title,
+      description: task.description,
+      type: task.type,
+      due_date: `${year}-${month}-${day}`,
     });
-  }, [accountKey, initialAccount]);
+    if (error) throw error;
+    await reload();
+  }, [reload]);
 
-  const account = accounts[accountKey] || initialAccount;
+  const toggleTask = useCallback(async (id) => {
+    const task = tasks.find((item) => item.id === id);
+    if (!task) return;
 
-  function updateAccount(update) {
-    setAccounts((previous) => {
-      const current = previous[accountKey] || initialAccount;
+    const { error } = await supabase
+      .from("tasks")
+      .update({ done: task.status !== "Done" })
+      .eq("id", id);
 
-      return {
-        ...previous,
-        [accountKey]: update(current),
-      };
-    });
-  }
+    if (error) Alert.alert("Could not update", "Check your internet and try again.");
+    await reload();
+  }, [tasks, reload]);
 
-  const { tasks, subjects, user } = account;
-
-  const toggleTask = useCallback((id) => {
-    updateAccount((current) => ({
-      ...current,
-      tasks: current.tasks.map((task) =>
-        task.id === id
-          ? { ...task, status: task.status === "Done" ? "Pending" : "Done" }
-          : task
-      ),
-    }));
-  }, [accountKey, initialAccount]);
-
-  const addTask = useCallback((task) => {
-    updateAccount((current) => ({
-      ...current,
-      tasks: [task, ...current.tasks],
-    }));
-  }, [accountKey, initialAccount]);
-
-  const addSubject = useCallback((name) => {
-    updateAccount((current) => ({
-      ...current,
-      subjects: [
-        ...current.subjects,
-        {
-          id: Date.now().toString(),
-          name,
-          code: generateSubjectCode(current.subjects),
-          materials: 0,
-          color: SUBJECT_COLORS[current.subjects.length % SUBJECT_COLORS.length],
-        },
-      ],
-    }));
-  }, [accountKey, initialAccount]);
-
-  const removeSubject = useCallback((id) => {
-    updateAccount((current) => ({
-      ...current,
-      subjects: current.subjects.filter((subject) => subject.id !== id),
-    }));
-  }, [accountKey, initialAccount]);
-
-  const updateSubject = useCallback((id, changes) => {
-    updateAccount((current) => ({
-      ...current,
-      subjects: current.subjects.map((subject) =>
-        subject.id === id ? { ...subject, ...changes } : subject
-      ),
-    }));
-  }, [accountKey, initialAccount]);
-
-  const updateUser = useCallback((changes) => {
-    updateAccount((current) => ({
-      ...current,
-      user: { ...current.user, ...changes },
-    }));
-  }, [accountKey, initialAccount]);
-
+  // the photo stays on this phone only (no file storage)
   const pickProfileImage = useCallback(async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-
     if (!permission.granted) {
-      Alert.alert(
-        "Permission required",
-        "Please allow gallery access to choose a picture."
-      );
+      Alert.alert("Permission required", "Please allow gallery access to choose a picture.");
       return;
     }
 
@@ -163,68 +175,38 @@ export function AppProvider({ children }) {
     });
 
     if (!result.canceled && result.assets?.length > 0) {
-      updateAccount((current) => ({
-        ...current,
-        user: {
-          ...current.user,
-          image: result.assets[0].uri,
-        },
-      }));
+      const uri = result.assets[0].uri;
+      localStorage.setItem(`avatar-${userId}`, uri);
+      setImage(uri);
     }
-  }, [accountKey, initialAccount]);
+  }, [userId]);
 
-  const stats = useMemo(() => {
-    const done = tasks.filter((task) => task.status === "Done").length;
-
-    return {
-      total: tasks.length,
-      done,
-      pending: tasks.length - done,
-    };
-  }, [tasks]);
-
-  const value = useMemo(
-    () => ({
-      tasks,
-      subjects,
-      user,
-      stats,
-      toggleTask,
-      addTask,
-      addSubject,
-      removeSubject,
-      updateSubject,
-      updateUser,
-      pickProfileImage,
-    }),
-    [
-      tasks,
-      subjects,
-      user,
-      stats,
-      toggleTask,
-      addTask,
-      addSubject,
-      removeSubject,
-      updateSubject,
-      updateUser,
-      pickProfileImage,
-    ]
+  const user = useMemo(
+    () => ({ id: userId, name: authUser?.name || "", email: authUser?.email || "", image }),
+    [userId, authUser?.name, authUser?.email, image]
   );
 
-  return (
-    <AppContext.Provider value={value}>
-      {children}
-    </AppContext.Provider>
-  );
+  const value = {
+    subjects,
+    tasks,
+    user,
+    loading,
+    error,
+    reload,
+    addSubject,
+    joinSubject,
+    removeSubject,
+    renameSubject,
+    addTask,
+    toggleTask,
+    pickProfileImage,
+  };
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
 export function useApp() {
   const context = useContext(AppContext);
-
-  if (!context) {
-    throw new Error("useApp must be used inside <AppProvider>");
-  }
-
+  if (!context) throw new Error("useApp must be used inside <AppProvider>");
   return context;
 }

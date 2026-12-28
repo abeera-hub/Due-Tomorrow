@@ -1,24 +1,46 @@
-
 import { useState } from "react";
-import { Modal, View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, Alert } from "react-native";
-import { X, Plus } from "lucide-react-native";
+import { Modal, View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform } from "react-native";
+import { X, Plus, LogIn } from "lucide-react-native";
 
-export default function SubjectModal({ visible, onClose, onCreate }) {
-  const [subjectName, setSubjectName] = useState("");
+export default function SubjectModal({ visible, onClose, onCreate, onJoin }) {
+  const [mode, setMode] = useState("create");
+  const [value, setValue] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const joining = mode === "join";
 
-  function handleCreate() {
-    if (!subjectName.trim()) {
-      Alert.alert("Subject Name Required", "Please enter a subject name.");
-      return;
-    }
-
-    onCreate(subjectName.trim());
-    setSubjectName("");
+  function changeMode(next) {
+    setMode(next);
+    setValue("");
+    setError("");
   }
 
   function closeModal() {
-    setSubjectName("");
+    changeMode("create");
     onClose();
+  }
+
+  async function handleSubmit() {
+    if (!value.trim()) {
+      setError(joining ? "Please enter the class code." : "Please enter a subject name.");
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+    try {
+      if (joining) await onJoin(value.trim().toUpperCase());
+      else await onCreate(value.trim());
+      closeModal();
+    } catch (e) {
+      setError(
+        e.message === "No subject found with that code"
+          ? e.message
+          : "Something went wrong. Check your internet and try again."
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -36,27 +58,41 @@ export default function SubjectModal({ visible, onClose, onCreate }) {
         >
           <View style={styles.modalContainer}>
             <View style={styles.header}>
-              <Text style={styles.title}>CREATE A NEW SUBJECT</Text>
+              <Text style={styles.title}>ADD A SUBJECT</Text>
 
               <Pressable style={styles.closeButton} onPress={closeModal}>
                 <X size={20} color="#1B1B22" />
               </Pressable>
             </View>
 
-            <Text style={styles.inputLabel}>Subject Name</Text>
+            <View style={styles.tabs}>
+              <Pressable style={[styles.tab, !joining && styles.activeTab]} onPress={() => changeMode("create")}>
+                <Text style={styles.tabText}>Create new</Text>
+              </Pressable>
+              <Pressable style={[styles.tab, joining && styles.activeTab]} onPress={() => changeMode("join")}>
+                <Text style={styles.tabText}>Join with code</Text>
+              </Pressable>
+            </View>
+
+            <Text style={styles.inputLabel}>{joining ? "Class Code" : "Subject Name"}</Text>
 
             <TextInput
               style={styles.input}
-              placeholder="e.g. Mobile Application Development"
+              placeholder={joining ? "e.g. DT-7KM2QX" : "e.g. Mobile Application Development"}
               placeholderTextColor="#92969A"
-              value={subjectName}
-              onChangeText={setSubjectName}
-              autoCapitalize="words"
+              value={value}
+              onChangeText={setValue}
+              autoCapitalize={joining ? "characters" : "words"}
+              autoCorrect={false}
             />
 
-            <Pressable style={styles.createButton} onPress={handleCreate}>
-              <Plus size={18} color="#FFFFFF" />
-              <Text style={styles.createButtonText}>CREATE SUBJECT</Text>
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+
+            <Pressable style={styles.createButton} onPress={handleSubmit} disabled={busy}>
+              {joining ? <LogIn size={18} color="#FFFFFF" /> : <Plus size={18} color="#FFFFFF" />}
+              <Text style={styles.createButtonText}>
+                {busy ? "PLEASE WAIT..." : joining ? "JOIN CLASS" : "CREATE SUBJECT"}
+              </Text>
             </Pressable>
           </View>
         </KeyboardAvoidingView>
@@ -100,6 +136,34 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginLeft: 10,
+  },
+  tabs: {
+    flexDirection: "row",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 25,
+    padding: 4,
+    marginBottom: 20,
+  },
+  tab: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 22,
+    alignItems: "center",
+  },
+  activeTab: {
+    backgroundColor: "#F4E79F",
+  },
+  tabText: {
+    fontSize: 12,
+    fontWeight: "bold",
+    color: "#1B1B22",
+  },
+  error: {
+    color: "#B3261E",
+    fontSize: 12,
+    marginTop: -10,
+    marginBottom: 14,
+    marginLeft: 5,
   },
   inputLabel: {
     fontSize: 13,

@@ -1,6 +1,6 @@
-
-import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useState } from "react";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useApp } from "../../context/AppContext";
 
 import TaskSummary from "../../components/TaskSummary";
@@ -8,14 +8,27 @@ import TaskFilters from "../../components/TaskFilters";
 import TaskSection from "../../components/TaskSection";
 import NewTaskButton from "../../components/NewTaskButton";
 import CreateTaskModal from "../../components/CreateTaskModal";
+import LoadState from "../../components/LoadState";
 
 export default function TasksScreen() {
-  const { tasks, addTask, toggleTask } = useApp();
+  const { tasks, subjects, addTask, toggleTask, loading, error, reload } = useApp();
+  const router = useRouter();
+  const { subjectId } = useLocalSearchParams();
+  const subject = subjects.find((item) => item.id === subjectId);
 
   const [selectedFilter, setSelectedFilter] = useState("All Tasks");
   const [modalVisible, setModalVisible] = useState(false);
 
-  const filteredTasks = tasks.filter((task) => {
+  // only one subject's tasks when opened from a subject
+  const visibleTasks = subject ? tasks.filter((task) => task.subjectId === subject.id) : tasks;
+
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+    }, [reload])
+  );
+
+  const filteredTasks = visibleTasks.filter((task) => {
     if (selectedFilter === "All Tasks") return true;
 
     const status = selectedFilter === "Completed" ? "Done" : selectedFilter;
@@ -30,9 +43,15 @@ export default function TasksScreen() {
     (task) => task.section === "Upcoming"
   );
 
-  function handleAddTask(newTask) {
-    addTask(newTask);
+  const pastTasks = filteredTasks.filter((task) => task.section === "Past");
+
+  async function handleAddTask(newTask) {
     setModalVisible(false);
+    try {
+      await addTask(newTask);
+    } catch {
+      Alert.alert("Could not save", "Check your internet and add the task again.");
+    }
   }
 
   return (
@@ -48,12 +67,22 @@ export default function TasksScreen() {
           </Text>
         </View>
 
-        <TaskSummary tasks={tasks} />
+        {subject && (
+          <Pressable style={styles.subjectChip} onPress={() => router.setParams({ subjectId: "" })}>
+            <Text style={styles.chipText}>{subject.name} (tap to show all)</Text>
+          </Pressable>
+        )}
+
+        <LoadState loading={loading} error={error} onRetry={reload} />
+
+        <TaskSummary tasks={visibleTasks} />
 
         <TaskFilters
           selectedFilter={selectedFilter}
           setSelectedFilter={setSelectedFilter}
         />
+
+        <TaskSection title="Past Tasks" tasks={pastTasks} onToggle={toggleTask} />
 
         <TaskSection
           title="Today's Tasks"
@@ -67,7 +96,7 @@ export default function TasksScreen() {
           onToggle={toggleTask}
         />
 
-        {filteredTasks.length === 0 && (
+        {!loading && !error && filteredTasks.length === 0 && (
           <Text style={styles.emptyText}>
             No tasks in this category.
           </Text>
@@ -107,6 +136,19 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: "#72787D",
     marginTop: 6,
+  },
+  subjectChip: {
+    alignSelf: "flex-start",
+    backgroundColor: "#E3CBFE",
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    marginBottom: 16,
+  },
+  chipText: {
+    fontSize: 12,
+    fontWeight: "bold",
+    color: "#000000",
   },
   emptyText: {
     textAlign: "center",

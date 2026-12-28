@@ -1,19 +1,16 @@
-
-import { ScrollView, View, Text, StyleSheet, Pressable, Image, Switch, Alert } from "react-native";
-import { Bell, Info, ChevronRight, Pencil, UserRound, LogOut } from "lucide-react-native";
+import { ScrollView, View, Text, StyleSheet, Pressable, Image, Alert } from "react-native";
+import { Info, ChevronRight, Pencil, UserRound, LogOut } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useApp } from "../../context/AppContext";
 import { AuthContext } from "../../context/AuthContext";
 import profile from "../../data/profile";
-import { useState, useContext } from "react";
+import { useContext } from "react";
 
 export default function ProfileScreen() {
   const router = useRouter();
 
   const { user, pickProfileImage } = useApp();
   const { signOut } = useContext(AuthContext);
-
-  const [notifications, setNotifications] = useState(true);
 
   function handleLogout() {
     Alert.alert(
@@ -56,31 +53,13 @@ export default function ProfileScreen() {
 
         <Pressable style={styles.editButton} onPress={pickProfileImage}>
           <Pencil size={15} color="#000000" />
-          <Text style={styles.editText}>Edit Profile</Text>
+          <Text style={styles.editText}>Change Photo</Text>
         </Pressable>
       </View>
 
-      <Text style={styles.sectionTitle}>Preferences</Text>
+      <Text style={styles.sectionTitle}>More</Text>
 
       <View style={styles.menuCard}>
-        <View style={styles.menuItem}>
-          <View style={styles.iconBox}>
-            <Bell size={20} color="#6B58D6" />
-          </View>
-
-          <View style={styles.menuDetails}>
-            <Text style={styles.menuTitle}>Notifications</Text>
-            <Text style={styles.menuSubtitle}>Receive deadline reminders</Text>
-          </View>
-
-          <Switch
-            value={notifications}
-            onValueChange={setNotifications}
-            trackColor={{ false: "#D5D5D5", true: "#A99CF5" }}
-            thumbColor="#FFFFFF"
-          />
-        </View>
-
         <Pressable
           style={styles.menuItem}
           onPress={() => router.push("/about")}

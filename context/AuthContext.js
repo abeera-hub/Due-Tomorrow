@@ -1,62 +1,56 @@
-
 import { createContext, useEffect, useState } from "react";
-import * as SecureStore from "expo-secure-store";
+import { supabase } from "../lib/supabase";
 
 export const AuthContext = createContext(null);
 
-const KEY = "session";
+function toUser(session) {
+  if (!session?.user) return null;
+  const { id, email, user_metadata } = session.user;
+  return { id, email, name: user_metadata?.name || email.split("@")[0] };
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
-    async function checkSession() {
-      try {
-        const savedUser = await SecureStore.getItemAsync(KEY);
+    supabase.auth
+      .getSession()
+      .then(({ data }) => setUser(toUser(data.session)))
+      .finally(() => setChecking(false));
 
-        if (savedUser) {
-          setUser(JSON.parse(savedUser));
-        }
-      } catch (error) {
-        setUser(null);
-      } finally {
-        setChecking(false);
-      }
-    }
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(toUser(session));
+    });
 
-    checkSession();
+    return () => data.subscription.unsubscribe();
   }, []);
 
-  async function signIn(email) {
-    const newUser = {
-      name: email.trim().split("@")[0],
+  async function signIn(email, password) {
+    const { error } = await supabase.auth.signInWithPassword({
       email: email.trim().toLowerCase(),
-    };
-
-    await SecureStore.setItemAsync(KEY, JSON.stringify(newUser));
-    setUser(newUser);
+      password,
+    });
+    if (error) throw error;
   }
 
-  async function signUp(name, email) {
-    const newUser = {
-      name: name.trim(),
+  // returns false if Supabase is waiting for email confirmation
+  async function signUp(name, email, password) {
+    const { data, error } = await supabase.auth.signUp({
       email: email.trim().toLowerCase(),
-    };
-
-    await SecureStore.setItemAsync(KEY, JSON.stringify(newUser));
-    setUser(newUser);
+      password,
+      options: { data: { name: name.trim() } },
+    });
+    if (error) throw error;
+    return Boolean(data.session);
   }
 
   async function signOut() {
-    await SecureStore.deleteItemAsync(KEY);
-    setUser(null);
+    await supabase.auth.signOut({ scope: "local" });
   }
 
   return (
-    <AuthContext.Provider
-      value={{ user, checking, signIn, signUp, signOut }}
-    >
+    <AuthContext.Provider value={{ user, checking, signIn, signUp, signOut }}>
       {children}
     </AuthContext.Provider>
   );

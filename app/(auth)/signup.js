@@ -1,6 +1,5 @@
-
 import { useState, useContext } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Controller, useForm } from "react-hook-form";
 import { useRouter } from "expo-router";
 import Input from "../../components/Input";
@@ -13,7 +12,7 @@ export default function SignupScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const { control, handleSubmit, watch } = useForm({
+  const { control, handleSubmit, watch, formState: { isSubmitting } } = useForm({
     defaultValues: {
       name: "",
       email: "",
@@ -25,8 +24,17 @@ export default function SignupScreen() {
   const password = watch("password");
 
   async function onSubmit(data) {
-    await signUp(data.name, data.email);
-    router.replace("/(tabs)");
+    try {
+      const loggedIn = await signUp(data.name, data.email, data.password);
+      if (loggedIn) {
+        router.replace("/(tabs)");
+      } else {
+        Alert.alert("Check your email", "Confirm your email address, then log in.");
+        router.replace("/login");
+      }
+    } catch (error) {
+      Alert.alert("Sign up failed", error.message);
+    }
   }
 
   return (
@@ -160,8 +168,9 @@ export default function SignupScreen() {
         <Pressable
           style={styles.signupButton}
           onPress={handleSubmit(onSubmit)}
+          disabled={isSubmitting}
         >
-          <Text style={styles.signupButtonText}>CREATE ACCOUNT</Text>
+          <Text style={styles.signupButtonText}>{isSubmitting ? "PLEASE WAIT..." : "CREATE ACCOUNT"}</Text>
         </Pressable>
 
         {/* Footer */}

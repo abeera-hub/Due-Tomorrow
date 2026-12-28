@@ -1,4 +1,3 @@
-
 import { useState, useContext } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, Image } from "react-native";
 import { Controller, useForm } from "react-hook-form";
@@ -11,7 +10,7 @@ export default function LoginScreen() {
   const { signIn } = useContext(AuthContext);
   const [showPassword, setShowPassword] = useState(false);
 
-  const { control, handleSubmit } = useForm({
+  const { control, handleSubmit, formState: { isSubmitting } } = useForm({
     defaultValues: {
       email: "",
       password: "",
@@ -19,8 +18,12 @@ export default function LoginScreen() {
   });
 
   async function onSubmit(data) {
-    await signIn(data.email);
-    router.replace("/(tabs)");
+    try {
+      await signIn(data.email, data.password);
+      router.replace("/(tabs)");
+    } catch (error) {
+      Alert.alert("Login failed", error.message);
+    }
   }
 
   return (
@@ -110,8 +113,9 @@ export default function LoginScreen() {
         <Pressable
           style={styles.loginButton}
           onPress={handleSubmit(onSubmit)}
+          disabled={isSubmitting}
         >
-          <Text style={styles.loginButtonText}>LOG IN</Text>
+          <Text style={styles.loginButtonText}>{isSubmitting ? "PLEASE WAIT..." : "LOG IN"}</Text>
         </Pressable>
 
         <View style={styles.footer}>
